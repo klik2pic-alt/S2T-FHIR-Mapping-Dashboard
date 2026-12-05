@@ -1,0 +1,69 @@
+\set ON_ERROR_STOP on
+\set capture_ready false
+-- Run in each fresh direct psql session before either writer starts.
+begin read only;
+set local role s2t_fhir_owner;
+select :'scenario' in ('1','2','3','4') and :'worker' in ('a','b') as valid_input \gset
+\if :valid_input
+\else
+  do $$ begin raise exception '031 invalid fixture selector or worker'; end $$;
+\endif
+
+select ('031'||:'scenario'||'0000-0000-4000-8000-000000000001')::uuid as series_id,
+       ('031'||:'scenario'||'0101-0000-4000-8000-000000000001')::uuid as active_id,
+       ('031'||:'scenario'||'0201-0000-4000-8000-000000000001')::uuid as candidate_id,
+       ('031'||:'scenario'||'0301-0000-4000-8000-000000000001')::uuid as replacement_id,
+       ('031'||:'scenario'||'0303-0000-4000-8000-000000000001')::uuid as replacement_import,
+       ('031'||:'scenario'||'0203-0000-4000-8000-000000000001')::uuid as import_id,
+       ('031'||:'scenario'||'0209-0000-4000-8000-000000000001')::uuid as gate_id,
+       ('031'||:'scenario'||'0210-0000-4000-8000-000000000001')::uuid as item_id,
+       ('031'||:'scenario'||'0211-0000-4000-8000-000000000001')::uuid as approval_id,
+       ('031'||:'scenario'||'0212-0000-4000-8000-000000000001')::uuid as successor_id,
+       ('031'||:'scenario'||:'worker'||'001-0000-4000-8000-000000000001')::uuid as subject_id,
+       ('031'||:'scenario'||'a000-0000-4000-8000-000000000001')::uuid as writer_id,
+       't031-conc-'||:'scenario'||'-resource' as resource_id
+\gset
+
+select count(*)=1 as fixture_exact
+from s2t_fhir.baseline_series s
+join s2t_fhir.mapping_resource_registry r using(source_system,fhir_resource)
+join s2t_fhir.baseline_version replacement on replacement.baseline_series_id=s.baseline_series_id
+join s2t_fhir.import_run ir on ir.baseline_version_id=replacement.baseline_version_id
+join s2t_fhir.reference_value st on st.reference_value_id=ir.terminal_status_value_id
+where s.baseline_series_id=:'series_id' and s.source_system='T031-CONC-'||:'scenario'
+  and s.fhir_resource='MedicationRequest' and r.resource_config_id=:'resource_id' and r.is_enabled
+  and replacement.baseline_version_id=:'replacement_id' and replacement.baseline_code=s.source_system||'-V3'
+  and ir.import_run_id=:'replacement_import' and ir.completed_at is not null and st.value_code='COMMITTED'
+  and not exists (select 1 from s2t_fhir.baseline_lifecycle_event where baseline_version_id=:'replacement_id')
+  and not exists (select 1 from s2t_fhir.baseline_activation_context where baseline_version_id=:'candidate_id')
+  and exists (select 1 from s2t_fhir.governance_action where governance_action_id=:'approval_id'
+              and governance_item_id=:'item_id' and actor_principal_id=:'writer_id')
+\gset
+\if :fixture_exact
+\else
+  do $$ begin raise exception '031 disposable fixture absent, consumed or drifted'; end $$;
+\endif
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'subject_id',true) as subject \gset
+select s2t_fhir_api.get_candidate_promotion_confirmation(:'resource_id') as snapshot \gset
+select coalesce((j#>>'{readiness,ready}')::boolean
+        and j#>>'{candidate,baselineVersionId}'=:'candidate_id'
+        and j#>>'{active,baselineVersionId}'=:'active_id'
+        and j#>>'{expected,importRunId}'=:'import_id'
+        and j#>>'{expected,releaseGateEvaluationId}'=:'gate_id'
+        and j#>>'{governance,governanceActionId}'=:'approval_id'
+        and j#>>'{resource,baselineSeriesId}'=:'series_id',false) as ready,
+       coalesce(j#>>'{expected,candidateLifecycleEventId}','') as candidate_event,
+       coalesce(j#>>'{expected,activeLifecycleEventId}','') as active_event
+from (select :'snapshot'::jsonb j) q
+\gset
+\if :ready
+\else
+  do $$ begin raise exception '031 exact authenticated promotion prerequisites failed'; end $$;
+\endif
+rollback;
+\set capture_ready true
+select pg_backend_pid() as backend_pid, current_setting('application_name') as application_name,
+       :'candidate_event' as captured_candidate_event, :'active_event' as captured_active_event,
+       :'gate_id' as captured_gate;

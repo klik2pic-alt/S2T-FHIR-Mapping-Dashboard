@@ -20,3 +20,12 @@ These rules are durable constraints for future work in this repository.
 - Migration 023/024 concurrency closure is recorded in
   `scripts/023_024_concurrency_validation_closure.md`. The original R1 C01
   exception is historical evidence, not a product regression.
+- F4C.9B technical verification closed under a reduced, approved TEST scope.
+  Use the closeout in `scripts/031_concurrency_test_plan.md` to distinguish
+  executed passes from deferred pre-pilot work. Preserve `T031-CONC-1` and
+  `T031-CONC-2` as permanent evidence. Provisioning `T031-CONC-3/4` requires
+  separate pre-pilot approval.
+- Baseline approval is independent of upload, mapping review, and Promotion.
+  Migration 032 must reuse existing tables and append explicit human approval
+  and its evidence-backed release gate atomically. Verify the provenance
+  evidence policy before implementing gate issuance.

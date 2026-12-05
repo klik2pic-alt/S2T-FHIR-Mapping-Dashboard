@@ -31,3 +31,44 @@ This record fixes the implementation-neutral architecture inputs for MVP DDL des
 ## Authority boundary
 
 These decisions supplement, and do not reopen, the approved V2 governance decisions in `03_Decisions/BASELINE_APPROVAL_CHECKLIST_V2.md`. Human governance owners retain authority over business meaning and release decisions. Technical owners may now translate this record and the MVP schema specification into proposed DDL, but must not execute an import until `V2-BA-07` is complete.
+
+## Migration 032 — Candidate baseline approval and release gate
+
+This addendum records approved requirements for the next implementation phase.
+Migration 031 remains immutable. Its Promotion checks consume baseline
+approval and release gate evidence. The application can publish and review a
+Candidate, but currently has no authorized operation that records explicit
+baseline approval and issues its linked gate. Mapping Governance questions
+and mapping review are separate from baseline approval.
+
+- Require an explicit `S2T_BASELINE_APPROVE` capability. Upload, mapping review,
+  and Promotion grants do not confer baseline approval. The same authenticated
+  human may approve and promote if granted both independent capabilities.
+- Resolve the approving human from the governed session and bind approval to
+  the exact current Candidate. Append the human approval and issue the release
+  gate in one transaction. Keep them as separate append-only evidence records.
+  The blocking `GOVERNANCE_APPROVED` result must link to the current approval.
+- Reuse the existing governance, authorization, artifact, import, validation,
+  and release gate structures in an incremental Migration 032. No new tables
+  are approved. Mark a gate requirement as passed only when supported by
+  authoritative persisted evidence.
+
+Before implementing Migration 032, define the exact persisted proof for
+`PROVENANCE_RECONCILED`. The gate definition calls for filename, location,
+digest, and provenance reconciliation. The historical BL-001 operator record
+also documents workbook-to-row lineage. The open policy question is which
+persisted records establish that the recorded location and filenames match the
+exact validated artifact and that the required import and row lineage reconcile
+for the published Candidate. Publication, a validation outcome, and baseline
+approval on their own do not establish this proof.
+
+If deterministic verification leaves a gap, identify the missing evidence and
+return the smallest safe alternative to the product owner before implementing.
+One option for review is a targeted, separately authorized provenance
+attestation recorded as existing typed governance evidence against the exact
+artifact or validation run. Gate issuance would remain blocked until that
+evidence is present. Such an attestation policy is not yet approved.
+
+F4C.9C frontend integration depends on the verified Migration 032 operational
+path. That integration will present baseline approval separately from mapping
+review and consume Migration 031's confirmation and Promotion contracts.

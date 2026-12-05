@@ -1,0 +1,85 @@
+\set ON_ERROR_STOP on
+-- Execute from A after both transactions have ended; use A's original capture.
+begin read only;
+set local role s2t_fhir_owner;
+with versions as (
+  select baseline_version_id from s2t_fhir.baseline_version where baseline_series_id=:'series_id'
+), leaves as (
+  select e.*,v.value_code as status
+  from s2t_fhir.current_baseline_lifecycle_event e
+  join versions using(baseline_version_id)
+  join s2t_fhir.reference_value v on v.reference_value_id=e.lifecycle_status_value_id
+), evidence as (
+  select
+    (select count(*) from versions) as version_count,
+    (select count(*) from s2t_fhir.baseline_lifecycle_event join versions using(baseline_version_id)) as lifecycle_count,
+    (select count(*) from s2t_fhir.baseline_candidate_context join versions using(baseline_version_id)) as candidate_count,
+    (select count(*) from s2t_fhir.baseline_activation_context join versions using(baseline_version_id)) as activation_count,
+    (select count(*) from s2t_fhir.baseline_relationship where from_baseline_version_id in (select baseline_version_id from versions)
+                                                or to_baseline_version_id in (select baseline_version_id from versions)) as relationship_count,
+    (select count(*) from leaves where status='ACTIVE') as active_count,
+    (select count(*) from leaves where status='CANDIDATE') as candidate_leaf_count,
+    (select count(*) from s2t_fhir.governance_action where governance_item_id=:'item_id') as candidate_approval_actions,
+    (select count(*) from s2t_fhir.release_gate_evaluation where baseline_version_id=:'candidate_id') as candidate_gate_evaluations,
+    coalesce((select jsonb_agg(jsonb_build_object('baseline',baseline_version_id,'event',baseline_lifecycle_event_id,'state',status)
+                    order by baseline_version_id) from leaves),'[]'::jsonb) as current_leaves
+), flags as (
+  select :'scenario'='1' and :'release'='commit' as promotion_won,
+         :'scenario'='2' and :'release'='commit' as rejection_won,
+         :'scenario'='3' and :'release'='commit' as replacement_won,
+         :'scenario'='4' and :'release'='commit' as failed_gate_won
+), checked as (
+select evidence.*, flags.*,
+    version_count=3 and active_count=1
+    and candidate_leaf_count=case when promotion_won then 0 else 1 end
+    and lifecycle_count=case when promotion_won or replacement_won then 5 else 3 end
+    and candidate_count=case when replacement_won then 3 else 2 end
+    and activation_count=case when promotion_won then 2 else 1 end
+    and relationship_count=case when promotion_won or replacement_won then 1 else 0 end
+    and candidate_approval_actions=case when rejection_won then 2 else 1 end
+    and candidate_gate_evaluations=case when failed_gate_won then 2 else 1 end
+    and (case when promotion_won then
+      exists (select 1 from s2t_fhir.baseline_activation_context a
+              join leaves e on e.baseline_lifecycle_event_id=a.active_lifecycle_event_id
+              join leaves prior on prior.baseline_lifecycle_event_id=a.prior_active_superseded_event_id
+              where a.baseline_version_id=:'candidate_id' and e.status='ACTIVE'
+                and e.supersedes_event_id=:'candidate_event'
+                and a.candidate_lifecycle_event_id=:'candidate_event' and a.import_run_id=:'import_id'
+                and a.release_gate_evaluation_id=:'gate_id'
+                and prior.baseline_version_id=:'active_id' and prior.status='SUPERSEDED'
+                and prior.supersedes_event_id=:'active_event')
+      and exists (select 1 from s2t_fhir.baseline_relationship r join s2t_fhir.reference_value t
+                  on t.reference_value_id=r.relationship_type_value_id
+                  where r.from_baseline_version_id=:'candidate_id' and r.to_baseline_version_id=:'active_id' and t.value_code='SUPERSEDES')
+    else exists (select 1 from leaves where baseline_version_id=:'active_id' and status='ACTIVE'
+                 and baseline_lifecycle_event_id=:'active_event')
+    end)
+    and (case when replacement_won then
+      exists (select 1 from leaves v2 cross join leaves v3
+              join s2t_fhir.baseline_candidate_context c on c.candidate_lifecycle_event_id=v3.baseline_lifecycle_event_id
+              where v2.baseline_version_id=:'candidate_id' and v2.status='SUPERSEDED'
+                and v2.supersedes_event_id=:'candidate_event'
+                and v3.baseline_version_id=:'replacement_id' and v3.status='CANDIDATE'
+                and c.baseline_version_id=:'replacement_id' and c.import_run_id=:'replacement_import')
+      and exists (select 1 from s2t_fhir.baseline_relationship r join s2t_fhir.reference_value t
+                  on t.reference_value_id=r.relationship_type_value_id
+                  where r.from_baseline_version_id=:'replacement_id' and r.to_baseline_version_id=:'candidate_id' and t.value_code='SUPERSEDES')
+    else promotion_won or exists (select 1 from leaves where baseline_version_id=:'candidate_id'
+          and status='CANDIDATE' and baseline_lifecycle_event_id=:'candidate_event')
+    end)
+    and (case when rejection_won then
+      exists (select 1 from s2t_fhir.governance_action a join s2t_fhir.reference_value v on v.reference_value_id=a.action_type_value_id
+              where a.governance_action_id=:'successor_id' and a.governance_item_id=:'item_id'
+                and a.supersedes_action_id=:'approval_id' and v.value_code='REJECTED')
+    else s2t_fhir._candidate_promotion_governance_state(:'candidate_id',:'gate_id')->>'complete'='true' end)
+    and (select count(*)=1 from s2t_fhir.current_release_gate_evaluation g
+         join s2t_fhir.reference_value v on v.reference_value_id=g.gate_outcome_value_id
+         where g.baseline_version_id=:'candidate_id'
+           and g.release_gate_evaluation_id=(case when failed_gate_won then :'successor_id' else :'gate_id' end)::uuid
+           and v.value_code=case when failed_gate_won then 'FAILED' else 'PASSED' end
+           and (not failed_gate_won or g.supersedes_evaluation_id=:'gate_id')) as fixture_exact
+from evidence cross join flags
+)
+select *, case when fixture_exact then 'PASS' else 'FAIL' end as evidence_result
+from checked;
+rollback;

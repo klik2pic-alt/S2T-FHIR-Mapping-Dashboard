@@ -1,0 +1,41 @@
+\set ON_ERROR_STOP on
+select case when :'release'='rollback' then '00000'
+            when :'scenario'='1' then 'P3107'
+            when :'scenario'='2' then 'P3104'
+            when :'scenario'='3' then 'P3101'
+            when :'scenario'='4' then 'P3105' end as expected_state
+where :'capture_ready'::boolean and :'worker'='b' and :'scenario' in ('1','2','3','4')
+  and :'release' in ('commit','rollback')
+\gset
+begin isolation level read committed;
+set local lock_timeout='75s';
+set local statement_timeout='90s';
+set local idle_in_transaction_session_timeout='120s';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'subject_id',true) as subject \gset
+
+\set ON_ERROR_STOP off
+select s2t_fhir_api.promote_candidate_baseline(
+  :'candidate_id', :'candidate_event', :'import_id', :'gate_id',
+  :'active_id', :'active_event', transaction_timestamp(), 'T031 synthetic waiting promotion');
+\set observed_state :SQLSTATE
+\set constraint_state 00000
+-- Flush deferred checks for a rollback-control success. Keep errors visible.
+\if :ERROR
+\else
+  set constraints all immediate;
+  \set constraint_state :SQLSTATE
+\endif
+
+rollback;
+\set rollback_state :SQLSTATE
+\set ON_ERROR_STOP on
+select :'scenario' as scenario, :'observed_state' as sqlstate, :'expected_state' as expected_sqlstate,
+       :'constraint_state' as constraint_sqlstate,
+       :'observed_state'=:'expected_state' and :'constraint_state'='00000'
+       and :'rollback_state'='00000' as exact_state \gset b_
+\echo Scenario :b_scenario SQLSTATE :b_sqlstate expected :b_expected_sqlstate constraints :b_constraint_sqlstate
+\if :b_exact_state
+\else
+  do $$ begin raise exception '031 waiting promotion SQLSTATE mismatch'; end $$;
+\endif

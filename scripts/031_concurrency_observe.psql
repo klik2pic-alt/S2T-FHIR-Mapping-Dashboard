@@ -1,0 +1,16 @@
+-- Run in A while B is waiting. Supply the exact B PID as b_pid.
+select pg_stat_clear_snapshot() as stats_snapshot_reset \gset
+select a.pid as waiter, a.application_name, a.state, a.wait_event_type, a.wait_event,
+       pg_blocking_pids(a.pid) as blockers, pg_backend_pid() as a_pid,
+       pg_backend_pid()=any(pg_blocking_pids(a.pid))
+       and a.state='active' and a.wait_event_type='Lock' as expected_wait
+from pg_stat_activity a
+where a.pid=:'b_pid'::integer and a.pid<>pg_backend_pid();
+
+select pid,locktype,relation::regclass as relation,page,tuple,transactionid,mode,granted
+from pg_locks
+where pid in (pg_backend_pid(),:'b_pid'::integer)
+  and (locktype in ('tuple','transactionid')
+       or relation in ('s2t_fhir.baseline_series'::regclass,'s2t_fhir.governance_item'::regclass,
+                       's2t_fhir.release_gate_evaluation'::regclass))
+order by pid,granted,locktype,relation;

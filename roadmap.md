@@ -16,6 +16,10 @@
   same-series serialization, different-series independence, stale-read exact
   SQLSTATE `40001` with no partial writes, and retained-evidence integrity all
   passed.
+- [x] F4C.9B / Migration 031 Promotion contract hardening deployed in TEST.
+  Technical verification is **CLOSED / PASS for the approved development
+  scope**. Preflight passed `12/12`, initial and final postdeploy each passed
+  `16/16`, and runtime passed `25/25` with full rollback restoration.
 
 Migration 025 introduces backend read contracts only: cohesive Candidate/ACTIVE
 context, shared server-computed Promotion readiness, current-user capability
@@ -45,10 +49,21 @@ all six integrity checks passing. No C01-C06 fixture was mutated.
 
 ## Future product work
 
+- [ ] Migration 032 — application baseline approval and linked release gate
+  issuance. Authority and transaction requirements are approved. Resolve the
+  `PROVENANCE_RECONCILED` evidence policy before implementation. See the
+  [architecture addendum](03_Decisions/DDL_ARCHITECTURE_DECISIONS_V1.md#migration-032--candidate-baseline-approval-and-release-gate).
+- [ ] F4C.9C — integrate baseline approval and the Migration 031 confirmation
+  and Promotion contracts into the frontend after the Migration 032
+  operational path is verified.
 - [ ] Candidate diff and change detection.
 - [ ] Review carry-forward and invalidation policy.
 - [ ] Governance blocking policy.
 - [ ] Candidate workflow UI and product integration.
 
-These future items are intentionally not marked complete by the backend
-concurrency milestone.
+The [Migration 031 TEST closeout](scripts/031_concurrency_test_plan.md#test-closeout--f4c9b-closed--pass-for-the-approved-scope)
+records three independent-session passes, both fingerprints, and five
+concurrency scenarios deferred to pre-pilot. `T031-CONC-1` and
+`T031-CONC-2` remain permanent synthetic TEST evidence. `T031-CONC-3/4`
+were not provisioned. Application-driven baseline approval and gate issuance
+remain open.

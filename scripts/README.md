@@ -1373,3 +1373,29 @@ The retained final state is V1 `ACTIVE`, V2 `SUPERSEDED`, and V3 `CANDIDATE`,
 with lifecycle/candidate-context/activation-context/relationship cardinalities
 `5/3/1/1`. The fixture is retained TEST evidence and must not be cleaned up or
 replayed through B1.
+
+# Migration 031 — F4C.9B Promotion contract hardening
+
+Technical verification is **CLOSED / PASS for the approved development scope**.
+Migration 031 is deployed in TEST and immutable.
+
+| Verification | Result |
+| --- | --- |
+| Preflight | 12/12 PASS |
+| Postdeploy, initial and final | 16/16 PASS each |
+| Runtime and rollback restoration | 25/25 PASS and restoration PASS; before/after fingerprint `a81e7d33da6660868b17ab14ddf93786` |
+| Retained state | Real Candidate and ACTIVE identities unchanged; fingerprint `d8094a962fcc63babb8d343393d534a1` |
+| `T031-CONC-1` rollback | Observed independent-session series lock wait, `00000`, exact restoration |
+| `T031-CONC-1` commit | Observed series lock wait, `P3107`, one new activation, one supersession relationship, one ACTIVE |
+| `T031-CONC-2` commit | Observed governance item lock wait, `P3104`, REJECTED successor retained, no new activation or lifecycle changes |
+
+The [concurrency closeout](031_concurrency_test_plan.md#test-closeout--f4c9b-closed--pass-for-the-approved-scope)
+records the five cases deferred to pre-pilot. Preserve `T031-CONC-1` and
+`T031-CONC-2` as permanent synthetic TEST evidence. `T031-CONC-3` and
+`T031-CONC-4` were not provisioned.
+
+Application baseline approval and linked gate issuance remain open. The
+[Migration 032 architecture addendum](../03_Decisions/DDL_ARCHITECTURE_DECISIONS_V1.md#migration-032--candidate-baseline-approval-and-release-gate)
+records the approved independent capability and atomic append-only workflow.
+The `PROVENANCE_RECONCILED` evidence policy must be verified before
+implementation. F4C.9C frontend integration follows that operational work.
