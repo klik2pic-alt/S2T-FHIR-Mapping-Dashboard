@@ -47,15 +47,26 @@ SP05-SP11 completed in another fresh backend. Final retained state is V1
 lifecycle/candidate-context/activation-context/relationship cardinalities and
 all six integrity checks passing. No C01-C06 fixture was mutated.
 
+## Migrations 032 and 033 TEST closeout
+
+- [x] Migration 032 implementation, deployment, and scoped technical acceptance
+  complete. Preflight and postdeploy passed 6/6. The deployed Edge Function
+  validated 293 accepted rows with zero warnings, errors, or quarantined rows.
+  Validation recorded a v1 provenance receipt in the v2 completion event,
+  reused the artifact manifest, and the existing UI published the replacement.
+- [x] Migration 033 implementation, deployment, and scoped technical acceptance
+  complete. TEST preflight and postdeploy passed. ASCII-only PostgreSQL Unicode
+  escapes repaired two Windows-1252-misdecoded sheet-name literals. The final
+  Candidate verifier passed with 293 reconciled rows, the previous Candidate
+  superseded, the ACTIVE identity unchanged, and no approval, passing gate,
+  or promotion on the Candidate. See the
+  [TEST evidence and UTF-8 deployment procedure](scripts/README.md#migration-033--provenance-evaluator-encoding-repair).
+
 ## Future product work
 
-- [ ] Migration 032 — application baseline approval and linked release gate
-  issuance. Authority and transaction requirements are approved. Resolve the
-  `PROVENANCE_RECONCILED` evidence policy before implementation. See the
-  [architecture addendum](03_Decisions/DDL_ARCHITECTURE_DECISIONS_V1.md#migration-032--candidate-baseline-approval-and-release-gate).
-- [ ] F4C.9C — integrate baseline approval and the Migration 031 confirmation
-  and Promotion contracts into the frontend after the Migration 032
-  operational path is verified.
+- [ ] F4C.9C is the next functional milestone. Integrate baseline Approval and
+  the Migration 031 confirmation and Promotion contracts into the UI, then
+  verify the full application Approval and Promotion workflow end to end.
 - [ ] Candidate diff and change detection.
 - [ ] Review carry-forward and invalidation policy.
 - [ ] Governance blocking policy.

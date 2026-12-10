@@ -9,6 +9,7 @@ export type PublicErrorCode =
   | "CAPABILITY_REQUIRED"
   | "IMPORT_CONFLICT"
   | "ARTIFACT_MANIFEST_MISMATCH"
+  | "ARTIFACT_PROVENANCE_MISMATCH"
   | "BATCH_DIGEST_MISMATCH"
   | "STAGING_REPLAY_MISMATCH"
   | "IMPORTED_ROW_REPLAY_MISMATCH"
@@ -27,6 +28,7 @@ const STATUS: Record<PublicErrorCode, number> = {
   CAPABILITY_REQUIRED: 403,
   IMPORT_CONFLICT: 409,
   ARTIFACT_MANIFEST_MISMATCH: 409,
+  ARTIFACT_PROVENANCE_MISMATCH: 409,
   BATCH_DIGEST_MISMATCH: 409,
   STAGING_REPLAY_MISMATCH: 409,
   IMPORTED_ROW_REPLAY_MISMATCH: 409,
@@ -46,6 +48,7 @@ const MESSAGES: Record<PublicErrorCode, string> = {
   CAPABILITY_REQUIRED: "The governed account is not authorized for this operation.",
   IMPORT_CONFLICT: "The import request conflicts with its current state.",
   ARTIFACT_MANIFEST_MISMATCH: "The uploaded artifact conflicts with its governed manifest.",
+  ARTIFACT_PROVENANCE_MISMATCH: "The validated workbook differs from the registered upload.",
   BATCH_DIGEST_MISMATCH: "The validation batch differs from previously staged evidence.",
   STAGING_REPLAY_MISMATCH: "The staged validation evidence cannot be safely reused.",
   IMPORTED_ROW_REPLAY_MISMATCH: "The imported row evidence cannot be safely reused.",

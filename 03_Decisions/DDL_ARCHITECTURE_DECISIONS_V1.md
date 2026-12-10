@@ -34,12 +34,10 @@ These decisions supplement, and do not reopen, the approved V2 governance decisi
 
 ## Migration 032 — Candidate baseline approval and release gate
 
-This addendum records approved requirements for the next implementation phase.
-Migration 031 remains immutable. Its Promotion checks consume baseline
-approval and release gate evidence. The application can publish and review a
-Candidate, but currently has no authorized operation that records explicit
-baseline approval and issues its linked gate. Mapping Governance questions
-and mapping review are separate from baseline approval.
+Migration 032 implements the authorized operation that records explicit
+baseline approval and issues its linked gate. Migration 031 remains immutable.
+Its Promotion checks consume that evidence. Mapping Governance questions and
+mapping review are separate from baseline approval.
 
 - Require an explicit `S2T_BASELINE_APPROVE` capability. Upload, mapping review,
   and Promotion grants do not confer baseline approval. The same authenticated
@@ -53,22 +51,53 @@ and mapping review are separate from baseline approval.
   are approved. Mark a gate requirement as passed only when supported by
   authoritative persisted evidence.
 
-Before implementing Migration 032, define the exact persisted proof for
-`PROVENANCE_RECONCILED`. The gate definition calls for filename, location,
-digest, and provenance reconciliation. The historical BL-001 operator record
-also documents workbook-to-row lineage. The open policy question is which
-persisted records establish that the recorded location and filenames match the
-exact validated artifact and that the required import and row lineage reconcile
-for the published Candidate. Publication, a validation outcome, and baseline
-approval on their own do not establish this proof.
+The approved `PROVENANCE_RECONCILED` policy is automatic. The validator
+observes SHA-256 and size from the same downloaded buffer it parses. Trusted
+completion compares both against the registered artifact and records a
+versioned receipt in the existing completion event. The receipt binds the
+request, artifact, import, pinned validation, attempt, storage key, and
+execution fingerprint. Reconciliation verifies this receipt, the historical
+upload location and filename facts, and exact source lineage under the frozen
+CATO v1 CLEAN_IMPORT contract. A reused artifact can retain the original name
+from its first registration. Storage retention and current availability are
+separate concerns. Approval performs no workbook download.
 
-If deterministic verification leaves a gap, identify the missing evidence and
-return the smallest safe alternative to the product owner before implementing.
-One option for review is a targeted, separately authorized provenance
-attestation recorded as existing typed governance evidence against the exact
-artifact or validation run. Gate issuance would remain blocked until that
-evidence is present. Such an attestation policy is not yet approved.
+Historical Candidates without a qualifying receipt fail closed. There is no
+manual attestation or receipt backfill. Use a new import through the updated
+validator for the final application workflow. The approval command accepts the
+exact Candidate baseline and lifecycle event plus a rationale. Its dedicated
+read contract exposes blockers and existing approval/gate IDs for
+reconciliation. Approval does not change Candidate or ACTIVE lifecycle.
 
-F4C.9C frontend integration depends on the verified Migration 032 operational
-path. That integration will present baseline approval separately from mapping
-review and consume Migration 031's confirmation and Promotion contracts.
+Migration 032 implementation, TEST deployment, and scoped technical acceptance
+are complete. Preflight and postdeploy passed 6/6. The live validation accepted
+293 rows with zero warnings, errors, or quarantined rows, reused the artifact
+manifest, and stored a v1 receipt in the v2 completion event. The replacement
+Candidate was published through the existing UI and passed final verification
+after Migration 033. [TEST evidence](../scripts/README.md#migration-032--governed-candidate-approval-and-provenance)
+
+F4C.9C is the next functional milestone. It will present baseline approval
+separately from mapping review, consume Migration 031's confirmation and
+Promotion contracts, and verify the full application workflow end to end.
+
+## Migration 033 — Provenance evaluator encoding repair
+
+TEST confirmed that the deployed Migration 032 evaluator contained two
+Windows-1252 misdecodings of the UTF-8 Governance Guidance sheet name. The
+deployed body fingerprint is reproduced by altering only those two literals.
+The TEST diagnostic resolved the same evidence IDs and reconciled 293 rows
+with the correct spelling. The corrupted literals explain the inferred drop
+to 247 and the observed final `P3205` rejection.
+
+Migration 033 replaces only the private evaluator, using ASCII-only PostgreSQL
+Unicode escapes that produce the original UTF-8 sheet name. Exact coordinate
+and evidence checks are preserved. Implementation, TEST deployment, and scoped
+technical acceptance are complete. TEST preflight and postdeploy passed. The
+private evaluator returned `governedRowCount = 293` with unchanged function
+metadata and retained-state fingerprints. The final Candidate verifier passed
+with the exact ACTIVE identity intact and no baseline approval, passing gate,
+or promotion. [TEST evidence](../scripts/README.md#migration-033--provenance-evaluator-encoding-repair)
+
+For every manual SQL deployment through PowerShell, read the file with
+`Get-Content $file -Raw -Encoding UTF8 | Set-Clipboard`. The five pre-pilot
+concurrency scenarios retain their deferred status.

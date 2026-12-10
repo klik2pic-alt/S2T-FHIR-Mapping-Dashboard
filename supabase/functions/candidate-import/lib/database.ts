@@ -129,6 +129,7 @@ export function completeValidation(
   findings: ValidationFinding[],
   summary: Record<string, number>,
   executionFingerprint: string,
+  observedWorkbook: { sha256: string; byteSize: number },
   correlationId: string,
 ): Promise<Record<string, unknown>> {
   return rpc(service, "_service_complete_candidate_import_validation", {
@@ -138,6 +139,8 @@ export function completeValidation(
     p_findings: findings,
     p_summary: summary,
     p_execution_fingerprint: hexBytea(executionFingerprint),
+    p_observed_sha256_digest: hexBytea(observedWorkbook.sha256),
+    p_observed_byte_size: observedWorkbook.byteSize,
     p_service_actor_id: config.serviceActorId,
     p_correlation_id: correlationId,
   }, requestId);

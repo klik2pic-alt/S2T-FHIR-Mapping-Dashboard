@@ -4,6 +4,9 @@ import { handleRequest, parseAllowedOrigins, parseRoute, validateBeginPayload } 
 import type { CandidateImportConfig } from "../lib/contracts.ts";
 import { objectPath } from "../lib/storage.ts";
 import { mapDatabaseError } from "../lib/errors.ts";
+import { completeValidation } from "../lib/database.ts";
+import { configurationDigest } from "../lib/parser.ts";
+import { sha256Hex } from "../lib/normalization.ts";
 
 const PRODUCTION_ORIGIN = "https://fhir-meds-insight.lovable.app";
 const PREVIEW_ORIGIN = "https://f87bf2db-338e-479f-b2c6-3d00f784c975.lovableproject.com";
@@ -163,6 +166,8 @@ Deno.test("database adapter freezes exact public/service RPC names and argument 
       "p_rows",
       "p_findings",
       "p_sheet_manifest",
+      "p_observed_sha256_digest",
+      "p_observed_byte_size",
     ]
   ) assert(source.includes(argument));
 });
@@ -172,6 +177,7 @@ Deno.test("replay-integrity database codes map to fixed non-retryable conflicts"
   for (
     const code of [
       "ARTIFACT_MANIFEST_MISMATCH",
+      "ARTIFACT_PROVENANCE_MISMATCH",
       "BATCH_DIGEST_MISMATCH",
       "STAGING_REPLAY_MISMATCH",
       "IMPORTED_ROW_REPLAY_MISMATCH",
@@ -188,4 +194,42 @@ Deno.test("replay-integrity database codes map to fixed non-retryable conflicts"
     equal(mapped.requestId, requestId);
     assert(!mapped.message.includes("database detail"));
   }
+});
+
+Deno.test("completion sends independently observed workbook bytes with the attempt", async () => {
+  const workbookBuffer = new Uint8Array([1, 2, 3]);
+  const digest = await sha256Hex(workbookBuffer);
+  const fingerprint = "ab".repeat(32);
+  const mock = {
+    schema(schema: string) {
+      equal(schema, "s2t_fhir_api");
+      return {
+        rpc(name: string, args: Record<string, unknown>) {
+          equal(name, "_service_complete_candidate_import_validation");
+          equal(args.p_observed_sha256_digest, "\\x" + digest);
+          equal(args.p_observed_byte_size, workbookBuffer.byteLength);
+          equal(args.p_execution_fingerprint, "\\x" + fingerprint);
+          equal(args.p_validation_attempt_id, "attempt");
+          return Promise.resolve({ data: { state: "READY_TO_PUBLISH" }, error: null });
+        },
+      };
+    },
+  } as unknown as Parameters<typeof completeValidation>[0];
+  const result = await completeValidation(
+    mock,
+    config,
+    "request",
+    "attempt",
+    [],
+    [],
+    {},
+    fingerprint,
+    { sha256: digest, byteSize: workbookBuffer.byteLength },
+    "correlation",
+  );
+  equal(result.state, "READY_TO_PUBLISH");
+  equal(
+    await configurationDigest(),
+    "784dcb2eb8c59b2248e23af510602d483126004f4745b6c7e230cc3f23373c7d",
+  );
 });

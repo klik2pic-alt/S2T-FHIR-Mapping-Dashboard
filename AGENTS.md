@@ -5,6 +5,8 @@ These rules are durable constraints for future work in this repository.
 - Applied database migrations are immutable. Correct deployed behavior with a
   later, scoped migration; never rewrite an applied migration to match the
   current database.
+- For every manual SQL deployment through PowerShell, read the file explicitly
+  as UTF-8 with `Get-Content $file -Raw -Encoding UTF8 | Set-Clipboard`.
 - Concurrency tests that depend on backend/session affinity must use independent
   direct PostgreSQL/`psql` sessions. Supabase SQL Editor tabs are not evidence
   of stable session affinity.
@@ -26,6 +28,11 @@ These rules are durable constraints for future work in this repository.
   `T031-CONC-2` as permanent evidence. Provisioning `T031-CONC-3/4` requires
   separate pre-pilot approval.
 - Baseline approval is independent of upload, mapping review, and Promotion.
-  Migration 032 must reuse existing tables and append explicit human approval
-  and its evidence-backed release gate atomically. Verify the provenance
-  evidence policy before implementing gate issuance.
+  Migration 032 reuses existing tables and atomically appends explicit human
+  approval and its evidence-backed release gate as separate records.
+- Migrations 032 and 033 passed scoped TEST technical acceptance, including
+  the final retained-Candidate provenance check. Migration 033 repaired two
+  misdecoded sheet-name literals with ASCII-only PostgreSQL Unicode escapes.
+  F4C.9C Approval and Promotion UI integration and the full application
+  workflow remain pending. The five pre-pilot concurrency deferrals remain
+  recorded in `scripts/031_concurrency_test_plan.md`.

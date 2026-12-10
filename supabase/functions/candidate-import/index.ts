@@ -386,6 +386,7 @@ async function handleValidate(
       result.findings,
       result.summary,
       executionFingerprint,
+      { sha256: result.artifactSha256, byteSize: bytes.byteLength },
       correlationId,
     );
     logPhase("validation-completion-complete", {

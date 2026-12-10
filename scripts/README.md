@@ -1394,8 +1394,142 @@ records the five cases deferred to pre-pilot. Preserve `T031-CONC-1` and
 `T031-CONC-2` as permanent synthetic TEST evidence. `T031-CONC-3` and
 `T031-CONC-4` were not provisioned.
 
-Application baseline approval and linked gate issuance remain open. The
-[Migration 032 architecture addendum](../03_Decisions/DDL_ARCHITECTURE_DECISIONS_V1.md#migration-032--candidate-baseline-approval-and-release-gate)
-records the approved independent capability and atomic append-only workflow.
-The `PROVENANCE_RECONCILED` evidence policy must be verified before
-implementation. F4C.9C frontend integration follows that operational work.
+Migration 032 implements baseline approval and linked gate issuance using an
+independent capability and atomic append-only workflow. F4C.9C will expose
+that workflow in the application. [Architecture decisions](../03_Decisions/DDL_ARCHITECTURE_DECISIONS_V1.md#migration-032--candidate-baseline-approval-and-release-gate)
+
+# Migration 032 — Governed Candidate approval and provenance
+
+## TEST deployment and application smoke
+
+Implementation, deployment, and scoped technical acceptance are **COMPLETE /
+PASS**. TEST preflight and postdeploy both passed **6/6**. The preflight and
+immediate postdeploy retained-state fingerprint was
+`d8094a962fcc63babb8d343393d534a1`. The matching `candidate-import` Edge
+Function was deployed to TEST project `brnybpfcrfbbboslopap` using Supabase CLI
+3.5.0.
+
+The new workbook imported and validated with 293 accepted rows and zero
+warnings, errors, or quarantined rows. The `VALIDATION_COMPLETED` event has
+schema version 2 and a version 1 `provenanceReceipt`. The registered and
+observed byte size was 17,439, and both SHA-256 values were
+`766d1b1e31d00eb6931d70db1ed84ae87c58b554a3e02dabc319497c42696e05`.
+`artifactManifestReused` was true. The existing application UI then
+successfully published the replacement Candidate.
+
+| Evidence identity | TEST value |
+| --- | --- |
+| Version | `TEST-M032-PROVENANCE-01` |
+| Request | `4f8541bd-05bc-4ff3-9911-8d5c6ed036fc` |
+| Current Candidate baseline | `4fc4a479-c131-4fad-ba0b-207208958250` |
+| Current Candidate lifecycle event | `781741f8-d75a-4e5d-b6a4-acab0b8f2722` |
+| Superseded previous Candidate baseline | `02ae7fba-e819-4491-9fc8-b1f08a40e739` |
+| Unchanged ACTIVE baseline | `8d088953-0f9c-5795-a365-f4b41ba6a493` |
+| Unchanged ACTIVE lifecycle event | `743e665a-f32c-5a1c-b84c-409ea42c8fa6` |
+| Artifact | `e349b145-1359-4914-a5b9-5e5db00f2a1f` |
+| Import run | `0c2800c2-901c-4680-9bf6-5953b6317406` |
+| Pinned validation run | `de0afe08-553b-4213-be74-2ed08203f402` |
+| Provenance receipt event | `39dec921-e2e0-4a59-98ed-1e5bd5c76b67` |
+
+The initial read-only post-publication verification surfaced `P3205` from two
+corrupted Governance Guidance sheet-name literals. After Migration 033, the
+final TEST run returned **PASS**. It confirmed `request_published`,
+`candidate_current`, `previous_superseded`, `active_unchanged`,
+`receipt_matches`, `provenance_recognized`, `no_baseline_approval`,
+`no_passing_gate`, and `no_promotion`. [Final verification SQL](032_test_candidate_verification_readonly.sql)
+
+The Migration 032 deployment fingerprint was taken before intentional
+Candidate replacement. The separate Migration 033 baseline was taken after
+publication. The full application Approval and Promotion workflow remains
+pending under F4C.9C, the next functional milestone.
+
+## Deployment and runtime procedures
+
+Apply only under an approved TEST deployment. Quiesce Candidate validation
+traffic and let active attempts finish or their leases expire. Run
+`032_preflight_readonly.sql`. Apply Migration 032, run
+`032_postdeploy_verification.sql` and compare the retained-state fingerprint
+with preflight, then deploy the matching candidate-import
+Edge version before reopening validation. The database intentionally removes
+the legacy completion signature. Old Edge code against 032 and new Edge code
+against 031 cannot complete validation. Keep validation paused on a rollout
+failure and restore a compatible forward deployment. Do not reintroduce
+receipt-free completion. Staged root and replay evidence remains intact.
+
+The version 2 completion event contains a version 1 `provenanceReceipt`
+with observed SHA-256 and size and exact request, artifact, import, pinned
+validation, attempt, object key, and execution fingerprint. Only the existing
+trusted service completion ACL can submit this evidence. A historical
+Candidate without a receipt cannot be approved through this path.
+
+`approve_candidate_for_promotion(uuid,uuid,text)` requires
+`S2T_BASELINE_APPROVE` and atomically appends the human approval and its
+qualifying gate. `get_candidate_approval_state(uuid,uuid)` provides scoped
+read-only reconciliation. Reuse of an existing approval requires the same
+actor, normalized rationale, current Candidate, and exact evidence. This
+does not provide command-level idempotency.
+
+`032_runtime_tests_rollback.sql` refuses to run where a CATO MedicationRequest
+series already exists. Use a migrated scratch database for the synthetic
+end-to-end acceptance, never the retained application Candidate. Run the
+whole script in one direct session or one session-preserving SQL Editor batch.
+The default case tests the successful flow and focused failures. To test
+historical completion and same-count wrong-coordinate evidence, use a fresh
+session for each and prepend one of the following to the complete script:
+`select set_config('s2t_fhir.test032_case','legacy',false);` or
+`select set_config('s2t_fhir.test032_case','coordinate',false);`.
+Require the final runtime-and-restoration PASS. The five Migration 031
+concurrency cases remain deferred to pre-pilot.
+
+# Migration 033 — Provenance evaluator encoding repair
+
+Implementation, deployment, and scoped technical acceptance are **COMPLETE /
+PASS**. TEST preflight, SQL deployment, and postdeploy succeeded.
+
+The TEST diagnostic reconciled all 293 coordinates using the correct source
+and the exact evidence IDs. The deployed function contained two Hebrew sheet
+names misdecoded as Windows-1252. Its normalized body MD5
+`c2669c35af903b5464d2e15c70e7c479` is reproduced by misdecoding only those two
+literals. The 247 surviving coordinates are inferred from the 46 lost
+Governance Guidance matches. The observed result was `P3205`.
+
+Migration 033 uses ASCII-only PostgreSQL Unicode escapes for the two
+literals. The local regression reproduced the corrupted body fingerprint and
+`P3205` at body line 188. TEST postdeploy confirmed exact Unicode bytes, both
+ASCII-escaped literals, and zero corrupted literals. The private evaluator
+returned `governedRowCount = 293`. Owner, ACLs, and security settings were
+preserved. [Migration 033 SQL](../supabase/migrations/033_candidate_provenance_unicode_fix.sql)
+
+| TEST fingerprint | Value |
+| --- | --- |
+| Corrected function body MD5 | `1188f4dd4134dcb4c1f7cbf1570f8827` |
+| Function metadata, unchanged across 033 | `06ca77e846636a14857ff6ec90d0b12d` |
+| Retained state, unchanged across 033 | `d5dd0b6edc10dad68193251e033d684a` |
+
+| Immutable migration file | SHA-256 |
+| --- | --- |
+| `032_candidate_approval_and_provenance.sql` | `321bb4d0c94d5988adacf50b7a8eac278cca3e54035b2c0b0f323be917d740d9` |
+| `033_candidate_provenance_unicode_fix.sql` | `2fa0fc103830d73a3ed05cb276125bad7258051f5ddd664f36035fc1f415e185` |
+
+For every manual SQL deployment through PowerShell, explicitly read UTF-8:
+
+```powershell
+Get-Content $file -Raw -Encoding UTF8 | Set-Clipboard
+```
+
+1. In the TEST SQL Editor, run [033 preflight](033_preflight_readonly.sql) as
+   a database operator. Require `PASS` and record the metadata and retained
+   state fingerprints.
+2. Copy Migration 033 from the repository using the UTF-8 command and apply
+   the entire transaction in TEST.
+3. Run [033 postdeploy](033_postdeploy_verification.sql). Require `PASS`,
+   `governed_row_count = 293`, and both fingerprints equal to preflight.
+   This confirms the current Candidate and ACTIVE pairs and absence of
+   approval, gate issuance, and Promotion for the Candidate.
+4. Rerun the [032 post-publication verifier](032_test_candidate_verification_readonly.sql)
+   and require `PASS` before marking that TEST smoke complete.
+
+The five Migration 031 concurrency scenarios remain **DEFERRED TO PRE-PILOT**:
+Governance superseded rollback control, Candidate replacement rollback control
+and committed winner, and release gate change rollback control and committed
+winner. [Concurrency closeout](031_concurrency_test_plan.md#test-closeout--f4c9b-closed--pass-for-the-approved-scope)
