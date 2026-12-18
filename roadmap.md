@@ -78,3 +78,10 @@ concurrency scenarios deferred to pre-pilot. `T031-CONC-1` and
 `T031-CONC-2` remain permanent synthetic TEST evidence. `T031-CONC-3/4`
 were not provisioned. Application-driven baseline approval and gate issuance
 remain open.
+
+## Migration 034 — Optional profile governed read contract
+
+Frontend Phase 1 is synchronized to Lovable Preview at `0376e5c`. The ACTIVE
+table rendered in All Profiles and under HDP. Phase 2 implements the matching
+backend read contract. TEST deployment and retained-Candidate acceptance remain
+pending. The existing Table-only CATO setting is outside this change.

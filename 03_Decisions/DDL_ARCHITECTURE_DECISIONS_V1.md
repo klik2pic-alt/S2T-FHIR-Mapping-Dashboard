@@ -101,3 +101,18 @@ or promotion. [TEST evidence](../scripts/README.md#migration-033--provenance-eva
 For every manual SQL deployment through PowerShell, read the file with
 `Get-Content $file -Raw -Encoding UTF8 | Set-Clipboard`. The five pre-pilot
 concurrency scenarios retain their deferred status.
+## Migration 034 — Optional profile on governed mapping reads
+
+The workbook field `Profile where element is defined` is optional. The CATO
+readers omit the JSON `profile` property only for element mappings with a null
+or whitespace-only authoritative profile context. A non-empty context still
+requires a supported projected value. The extended Medication Regimen label
+continues to project as HDP. Status mapping and governance guidance continue
+to project as LOCAL. A present JSON profile must match the projected enum.
+
+Migration 034 replaces the two existing read RPCs. Existing grants, session
+and lifecycle checks, node IDs, path uniqueness, hierarchy, accepted-count
+checks, and provenance checks remain in force. This is a read-contract change
+with no data backfill or validation configuration change. Resolving duplicate
+normalized target paths and adding ACTIVE frontend row validation are separate
+issues. [Deployment and acceptance procedure](../scripts/README.md#migration-034--optional-profile-governed-read-contract)

@@ -1533,3 +1533,60 @@ The five Migration 031 concurrency scenarios remain **DEFERRED TO PRE-PILOT**:
 Governance superseded rollback control, Candidate replacement rollback control
 and committed winner, and release gate change rollback control and committed
 winner. [Concurrency closeout](031_concurrency_test_plan.md#test-closeout--f4c9b-closed--pass-for-the-approved-scope)
+
+# Migration 034 — Optional profile governed read contract
+
+The [migration](../supabase/migrations/034_optional_profile_governed_read_contract.sql)
+changes only the no-argument ACTIVE mapping reader and the Candidate mapping
+reader with the exact baseline and lifecycle UUID pair. JSON keeps omission as
+the representation for an unassigned element profile. See the
+[architecture decision](../03_Decisions/DDL_ARCHITECTURE_DECISIONS_V1.md#migration-034--optional-profile-on-governed-mapping-reads).
+
+## Scratch verification
+
+Use a disposable local database migrated through 034 with no CATO
+MedicationRequest series. Run [the rollback suite](034_runtime_tests_rollback.sql)
+in a fresh direct PostgreSQL session and require the success row after rollback.
+In a separate fresh session, run `SET s2t_fhir.test034_case = 'unsupported';`
+before running the suite again. The existing import finalization GUC requires
+fresh sessions for these independent runs. The suite exercises the SQL import,
+validation completion, publication, review, and governed reader RPCs. It
+supplies synthetic rows at the staging boundary. Workbook parsing, Storage and
+Edge transport are outside this suite.
+
+Local scratch results: the mixed-profile and unsupported-profile cases passed
+with rollback restoration. An assigned-only ACTIVE payload matched the
+Migration 016 reader output on the same scratch evidence. The two readers
+retained their catalog identities, owners, ACLs and security settings.
+
+## Controlled TEST deployment
+
+1. Confirm the target is S2T-FHIR-DDL-Test, project `brnybpfcrfbbboslopap`,
+   Migration 033 is in place, and the Preview frontend is at `0376e5c` or later.
+2. Run [the reader fingerprint query](034_reader_fingerprint_readonly.sql).
+   Require both routines and a successful ACTIVE read. Save the complete
+   result and both current definitions from `pg_get_functiondef`. Confirm the
+   definitions correspond to Migration 016 for ACTIVE and Migration 023 for
+   Candidate. Investigate any unexpected drift before applying the migration.
+3. Copy the migration through PowerShell with
+   `Get-Content $file -Raw -Encoding UTF8 | Set-Clipboard`.
+   Apply the single transaction in the TEST SQL Editor.
+4. Rerun the fingerprint query. Compare ownership, ACLs, function settings,
+   and the ACTIVE payload fingerprint with the pre-deployment output. Expect
+   only the two reader body fingerprints to change.
+5. As an authorized TEST operator, run the
+   [read-only retained-Candidate verifier](034_test_candidate_verification_readonly.sql).
+   Require 293 distinct nodes, 238 omitted profiles, zero identity, hierarchy,
+   or payload mismatches, the exact current Candidate and ACTIVE events,
+   recognized provenance, and incomplete review. The transaction uses the
+   existing TEST reviewer identity for the Candidate RPC and the anon role for
+   the ACTIVE RPC. The subject claim is transaction-local and is never emitted.
+6. In Preview, confirm the retained Candidate opens in the governed table,
+   assigned and unassigned mappings render, the ACTIVE table still renders,
+   and the approval workflow still reflects actual review progress.
+
+A failure inside the deployment transaction rolls back both reader
+replacements. If verification fails after commit, pause acceptance and compare
+the captured definitions and metadata. Use a separately reviewed forward
+migration to restore the two previous definitions or correct the specific
+fault. Preserve all retained evidence and lifecycle state.
